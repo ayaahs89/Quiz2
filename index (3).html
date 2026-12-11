@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz 2 — Electrostatics</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1b2230; --muted:#5b6678;
+    --brand:#3a4db0; --brand-dark:#2c3a8c; --line:#e2e6ef;
+    --ok:#1f9d55; --warn:#c0392b; --sel:#eaeeff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.5;-webkit-text-size-adjust:100%}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0;
+    box-shadow:0 1px 3px rgba(20,30,60,.05)}
+  h1{font-size:1.4rem;margin:.2rem 0}
+  h2{font-size:1.05rem;margin:0 0 .4rem}
+  .sub{color:var(--muted);font-size:.95rem}
+  label.fld{display:block;font-weight:600;margin:14px 0 6px}
+  input[type=text]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:1rem}
+  .btn{display:inline-block;width:100%;padding:14px;border:none;border-radius:11px;background:var(--brand);
+    color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer;margin-top:18px}
+  .btn:active{background:var(--brand-dark)}
+  .btn.up{background:var(--ok)}
+  .btn.ghost{background:#eef1f8;color:var(--brand-dark)}
+  .msg{text-align:center;padding:30px 16px}
+  .big{font-size:2.6rem;font-weight:800;margin:6px 0}
+  /* timer bar */
+  #bar{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;border-radius:0 0 12px 12px;
+    padding:10px 16px;display:flex;justify-content:space-between;align-items:center;
+    box-shadow:0 2px 8px rgba(20,30,60,.18)}
+  #bar .t{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums}
+  #bar.low{background:var(--warn)}
+  .qnum{display:inline-block;background:var(--brand);color:#fff;border-radius:7px;padding:1px 9px;
+    font-size:.85rem;font-weight:700;margin-right:8px}
+  .qtitle{font-weight:600;margin:0 0 12px;white-space:pre-wrap}
+  .opt{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:10px;
+    padding:12px;margin:8px 0;cursor:pointer}
+  .opt:hover{border-color:#b9c2e6}
+  .opt.sel{border-color:var(--brand);background:var(--sel)}
+  .opt input{margin-top:3px;flex:none}
+  .opt span{font-size:1.02rem}
+  table.grid{width:100%;border-collapse:collapse;margin-top:6px}
+  table.grid th{font-size:.9rem;color:var(--muted);padding:6px;text-align:center}
+  table.grid td{border-top:1px solid var(--line);padding:10px 4px;vertical-align:top}
+  table.grid td.stmt{font-size:.98rem}
+  table.grid td.ch{text-align:center;width:64px}
+  table.grid td.ch label{display:block;padding:8px 0;cursor:pointer}
+  figure.fig{margin:6px 0;text-align:center}
+  figure.fig svg{max-width:100%;height:auto}
+  .note{background:#fff8e6;border:1px solid #f0e2b8;border-radius:10px;padding:12px;font-size:.92rem;color:#6a5a1e}
+  .warn{background:#fdecea;border:1px solid #f3cfca;border-radius:10px;padding:12px;font-size:.92rem;color:#8a2c22}
+  .hide{display:none}
+  .foot{color:var(--muted);font-size:.8rem;text-align:center;margin:10px 0 30px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* ============================================================
+   Quiz 2 — Electrostatics  (self-contained timed quiz app)
+   Submits answers to the Google Form, then links to the
+   separate answer-sheet upload form.
+   ============================================================ */
+
+/* ---- CONFIG (the only things to change for a new run) ---- */
+var CONFIG = {
+  FORM_ACTION : "https://docs.google.com/forms/d/e/1FAIpQLSdWLdHqozU8ndAAo6YoS_yGvo3ucEBgBW2WDw8d0jLWV4ZJ-w/formResponse",
+  UPLOAD_URL  : "https://forms.gle/bYrUuVZshXCUzgor6",
+  OPEN_ISO    : "2026-12-11T19:00:00+02:00",   // opens 7:00 PM Cairo
+  CLOSE_ISO   : "2026-12-11T20:30:00+02:00",   // window closes 8:30 PM Cairo
+  DURATION_MIN: 40,                            // per-student minutes
+  NAME_ENTRY  : "entry.922094387",
+  ID_ENTRY    : "entry.1998177484",
+  SECTIONS    : 3,          // page count for multi-section POST (set to match the form)
+  TEST_MODE   : false       // true = ignore the window + 1-min timer, for your own testing
+};
+
+var OPEN  = new Date(CONFIG.OPEN_ISO).getTime();
+var CLOSE = new Date(CONFIG.CLOSE_ISO).getTime();
+var LS = "quiz2_estat_v1";
+
+/* ---- QUESTIONS (exact text + option strings from the form) ---- */
+var QUESTIONS = [
+ {kind:"mc", entry:"564263315",
+  title:"A charged ring has a radius of (4 cm) and a linear charge density (λ= -15 nC/m). A point (A) on its axis at a distance of (20 cm) from its center.  If an electron is projected from point (A) with a velocity of 5×10⁷ m/s, find its velocity when it reaches the center of the ring, in (m/s).",
+  options:["5.23×10⁷","3.75×10⁷","7.52×10⁷","1.55×10⁷","4.75×10⁷"]},
+
+ {kind:"mc", entry:"357209462",
+  title:"The electric potential in a certain region is given by V(kV) = 4x² - 3xy - 2y³, where (x and y) are measured in (m). Find the electric field at the point (x=2, y=1).",
+  options:["17.7, θ = -222.7","14.4,  θ=122","17.7, θ=42.5","10.1 ,θ= 140","14.4, θ=58"]},
+
+ {kind:"grid", title:"True or False", columns:["True","False"],
+  rows:[
+   {entry:"1714935432", text:"The capacitance depends on the geometry and dimensions of the capacitor"},
+   {entry:"837186942",  text:"When a dielectric is inserted between the plates of an isolated capacitor the stored energy increases by a factor of epsilon"},
+   {entry:"1504839988", text:"If the total energy of a group of charges configuration is negative, which means energy must be supplied to separate these charges"},
+   {entry:"1510983071", text:"The stored energy inside a charged isolated capacitor is directly proportional to its capacitance"},
+   {entry:"1850702239", text:"The Capacitance is negative when the potential difference between it plates is negative"},
+   {entry:"597333684",  text:"The capacitance depends on the charge on the plates of the capacitor"}
+  ]},
+
+ {kind:"mc", entry:"302384181",
+  title:"A two parallel plates air capacitor with area of 5.6 cm², separated by a distance of (1.3 mm). If a (20 V) potential difference is applied across the plates. If the battery disconnected and a piece of mica (εr = 6) is inserted between the plates. Find the new capacitance and the new energy stored.",
+  options:["6.66 nF, 3.34 pJ","22.9 pF, 4.57 nJ","3.81 pF, 76.2nJ","22.9 pF, 127 pJ","45.3 pF, 50 pJ"]},
+
+ {kind:"figure"},
+
+ {kind:"mc", entry:"1253180858",
+  title:"In the shown figure — find the electric potential due to the charges at point N.",
+  options:["-450 V","-600 V","-925 V","600 V","8975 V"]},
+
+ {kind:"mc", entry:"1629775364",
+  title:"In the shown figure — find the total energy stored in this charge configuration, in μJ.",
+  options:["99","-99","45","-45","-189"]}
+];
+
+var FIGURE_SVG =
+ '<svg viewBox="0 0 430 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three point charges and point N">'
+ +'<line x1="135" y1="70" x2="135" y2="305" stroke="#8a93a8" stroke-width="2"/>'
+ +'<line x1="135" y1="180" x2="380" y2="180" stroke="#8a93a8" stroke-width="2"/>'
+ +'<line x1="135" y1="70" x2="380" y2="180" stroke="#8a93a8" stroke-width="1.5"/>'
+ +'<line x1="135" y1="305" x2="380" y2="180" stroke="#8a93a8" stroke-width="1.5"/>'
+ +'<circle cx="135" cy="70" r="13" fill="#d32f2f"/>'
+ +'<circle cx="135" cy="180" r="13" fill="#1a3fb3"/>'
+ +'<circle cx="135" cy="305" r="13" fill="#1a3fb3"/>'
+ +'<circle cx="380" cy="180" r="5" fill="#1b2230"/>'
+ +'<text x="118" y="60" text-anchor="end" font-size="18" fill="#1b2230">20 nC</text>'
+ +'<text x="118" y="185" text-anchor="end" font-size="18" fill="#1b2230">-10 nC</text>'
+ +'<text x="118" y="310" text-anchor="end" font-size="18" fill="#1b2230">-15 nC</text>'
+ +'<text x="392" y="185" font-size="18" font-weight="700" fill="#1b2230">N</text>'
+ +'<text x="146" y="128" font-size="16" fill="#5b6678">2 cm</text>'
+ +'<text x="146" y="250" font-size="16" fill="#5b6678">3 cm</text>'
+ +'<text x="245" y="170" text-anchor="middle" font-size="16" fill="#5b6678">4 cm</text>'
+ +'</svg>';
+
+/* ---- shuffle units: each sub-array renders as a block; the figure
+   stays locked with its two dependent questions (indices 4,5,6) ---- */
+var UNITS = [[0],[1],[2],[3],[4,5,6]];
+
+/* ---- STATE ---- */
+var state = {name:"", id:"", startTs:0, answers:{}, submitted:false, unitOrder:null, optOrder:null, gridOrder:null};
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ var s=localStorage.getItem(LS); if(s) state=JSON.parse(s); }catch(e){} }
+
+/* ---- per-student shuffle (generated once at Start, persisted) ---- */
+function shuffleIdx(n){ var a=[],i,j,t; for(i=0;i<n;i++)a.push(i); for(i=n-1;i>0;i--){ j=Math.floor(Math.random()*(i+1)); t=a[i];a[i]=a[j];a[j]=t; } return a; }
+function ensureShuffle(){
+  if(!state.unitOrder){ state.unitOrder = shuffleIdx(UNITS.length); }
+  if(!state.optOrder){
+    state.optOrder = {};
+    for(var i=0;i<QUESTIONS.length;i++){ var q=QUESTIONS[i]; if(q.kind==="mc") state.optOrder[q.entry]=shuffleIdx(q.options.length); }
+  }
+  if(!state.gridOrder){
+    var gi=-1; for(var k=0;k<QUESTIONS.length;k++){ if(QUESTIONS[k].kind==="grid"){gi=k;break;} }
+    state.gridOrder = gi>=0 ? shuffleIdx(QUESTIONS[gi].rows.length) : [];
+  }
+  save();
+}
+
+function durationMs(){ return (CONFIG.TEST_MODE ? 1 : CONFIG.DURATION_MIN) * 60000; }
+function effectiveEnd(){
+  var end = state.startTs + durationMs();
+  if(!CONFIG.TEST_MODE && end > CLOSE) end = CLOSE;   // never past the window
+  return end;
+}
+
+var app = document.getElementById("app");
+var ticker = null;
+
+/* ---- SCREENS ---- */
+function screenClosed(kind){
+  var now = Date.now();
+  var h = '<div class="card msg">';
+  if(kind==="early"){
+    var t = new Date(OPEN);
+    h += '<h1>Quiz not open yet</h1><p class="sub">This quiz opens at <b>'
+       + t.toLocaleString() + '</b>. Please refresh the page then.</p>';
+  }else{
+    h += '<h1>Quiz closed</h1><p class="sub">The submission window for this quiz has ended.</p>';
+  }
+  h += '</div>';
+  app.innerHTML = h;
+}
+
+function screenStart(){
+  app.innerHTML =
+   '<div class="card">'
+   +'<h1>Quiz 2 — Electrostatics</h1>'
+   +'<p class="sub">Electric potential and capacitors</p>'
+   +'<div class="note" style="margin-top:14px">'
+   +'<b>Before you begin — please read carefully:</b>'
+   +'<ul style="margin:8px 0 0;padding-left:20px;line-height:1.55">'
+   +'<li>This is a <b>timed exam</b>. You have <b>'+CONFIG.DURATION_MIN+' minutes</b> from the moment you press Start. When the time is up, your quiz is <b>submitted automatically</b>.</li>'
+   +'<li><b>Do not close this page or leave the tab.</b> If you close or navigate away, your answers may not be submitted.</li>'
+   +'<li><b>Do not minimize the browser</b> or switch to another app while the quiz is open.</li>'
+   +'<li>You may change your answers at any time before you submit.</li>'
+   +'<li><b>Final step is required:</b> after you submit, you must <b>upload your answer sheet</b>. Without it, your quiz will <b>not be graded</b>.</li>'
+   +'</ul>'
+   +'</div>'
+   +'<label class="fld" for="nm">Name</label>'
+   +'<input id="nm" type="text" autocomplete="name" value="'+esc(state.name)+'">'
+   +'<label class="fld" for="idf">ID</label>'
+   +'<input id="idf" type="text" inputmode="text" value="'+esc(state.id)+'">'
+   +'<button class="btn" id="startBtn">Start the '+CONFIG.DURATION_MIN+'-minute quiz</button>'
+   +'</div>'
+   +'<div class="foot">v1 · Quiz 2 Electrostatics</div>';
+  document.getElementById("startBtn").onclick = function(){
+    var nm=document.getElementById("nm").value.trim();
+    var id=document.getElementById("idf").value.trim();
+    if(!nm || !id){ alert("Please enter your Name and ID before starting."); return; }
+    state.name=nm; state.id=id; state.startTs=Date.now(); state.submitted=false; save();
+    screenQuiz();
+  };
+}
+
+function screenQuiz(){
+  var html = '<div id="bar"><span>Time left</span><span class="t" id="tleft">--:--</span></div>';
+  html += '<div class="card"><h2>Quiz 2 — Electrostatics</h2>'
+        + '<p class="sub">'+esc(state.name)+' · ID '+esc(state.id)+'</p></div>';
+  ensureShuffle();
+  var n=0;
+  for(var u=0;u<state.unitOrder.length;u++){
+   var unit = UNITS[state.unitOrder[u]];
+   for(var ii=0;ii<unit.length;ii++){
+    var q=QUESTIONS[unit[ii]];
+    if(q.kind==="figure"){
+      html += '<div class="card"><figure class="fig">'+FIGURE_SVG+'</figure></div>';
+      continue;
+    }
+    n++;
+    html += '<div class="card">';
+    if(q.kind==="mc"){
+      html += '<p class="qtitle"><span class="qnum">'+n+'</span>'+esc(q.title)+'</p>';
+      var oo = state.optOrder[q.entry] || [];
+      for(var j=0;j<oo.length;j++){
+        var val=q.options[oo[j]];
+        var sel = state.answers[q.entry]===val ? ' sel' : '';
+        var ck  = state.answers[q.entry]===val ? ' checked' : '';
+        html += '<label class="opt'+sel+'" data-entry="'+q.entry+'">'
+              + '<input type="radio" name="q_'+q.entry+'" value="'+esc(val)+'"'+ck+'>'
+              + '<span>'+esc(val)+'</span></label>';
+      }
+    }else if(q.kind==="grid"){
+      html += '<p class="qtitle"><span class="qnum">'+n+'</span>'+esc(q.title)+'</p>';
+      html += '<table class="grid"><tr><th></th><th>'+q.columns[0]+'</th><th>'+q.columns[1]+'</th></tr>';
+      var go = state.gridOrder || [];
+      for(var r=0;r<go.length;r++){
+        var row=q.rows[go[r]];
+        html += '<tr><td class="stmt">'+esc(row.text)+'</td>';
+        for(var c=0;c<q.columns.length;c++){
+          var cv=q.columns[c];
+          var ckg = state.answers[row.entry]===cv ? ' checked' : '';
+          html += '<td class="ch"><label><input type="radio" name="g_'+row.entry+'" value="'+esc(cv)+'" data-entry="'+row.entry+'"'+ckg+'></label></td>';
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+    }
+    html += '</div>';
+   }
+  }
+  html += '<div class="card"><button class="btn" id="submitBtn">Submit my answers</button>'
+        + '<p class="sub" style="text-align:center;margin-top:10px">You can still change answers until you press Submit.</p></div>';
+  html += '<div class="foot">v1 · Quiz 2 Electrostatics</div>';
+  app.innerHTML = html;
+
+  // wire inputs
+  var radios = app.querySelectorAll('input[type=radio]');
+  for(var k=0;k<radios.length;k++){
+    radios[k].addEventListener("change", function(e){
+      var entry = e.target.getAttribute("data-entry") || e.target.closest("label.opt").getAttribute("data-entry");
+      state.answers[entry] = e.target.value;
+      save();
+      // refresh highlight for mc options
+      var grp = app.querySelectorAll('.opt[data-entry="'+entry+'"]');
+      for(var m=0;m<grp.length;m++){
+        grp[m].classList.toggle('sel', grp[m].querySelector('input').checked);
+      }
+    });
+  }
+  document.getElementById("submitBtn").onclick = function(){
+    if(confirm("Submit your answers now? You cannot change them afterwards.")) doSubmit(false);
+  };
+
+  startTicker();
+}
+
+function startTicker(){
+  if(ticker) clearInterval(ticker);
+  tick();
+  ticker = setInterval(tick, 1000);
+}
+function tick(){
+  var left = effectiveEnd() - Date.now();
+  if(left<=0){ clearInterval(ticker); autoSubmit(); return; }
+  var el=document.getElementById("tleft"), bar=document.getElementById("bar");
+  if(el){
+    var m=Math.floor(left/60000), s=Math.floor((left%60000)/1000);
+    el.textContent = (m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+    if(bar) bar.classList.toggle("low", left<=120000);
+  }
+}
+function autoSubmit(){
+  if(state.submitted) return;
+  doSubmit(true);
+}
+
+function doSubmit(auto){
+  if(state.submitted){ screenDone(); return; }
+  state.submitted=true; save();
+  // build hidden form post (most reliable for Google Forms)
+  var iframe=document.createElement("iframe");
+  iframe.name="gf_sink"; iframe.style.display="none";
+  document.body.appendChild(iframe);
+  var f=document.createElement("form");
+  f.action=CONFIG.FORM_ACTION; f.method="POST"; f.target="gf_sink";
+  addF(f, CONFIG.NAME_ENTRY, state.name);
+  addF(f, CONFIG.ID_ENTRY, state.id);
+  for(var entry in state.answers){
+    if(state.answers.hasOwnProperty(entry) && state.answers[entry]){
+      addF(f, "entry."+entry, state.answers[entry]);
+    }
+  }
+  // multi-section helpers
+  addF(f, "fvv", "1");
+  var ph=[]; for(var p=0;p<CONFIG.SECTIONS;p++) ph.push(p);
+  addF(f, "pageHistory", ph.join(","));
+  addF(f, "submit", "Submit");
+  document.body.appendChild(f);
+  try{ HTMLFormElement.prototype.submit.call(f); }catch(e){}
+  window.onbeforeunload=null;
+  setTimeout(screenDone, 900);
+}
+function addF(f,name,val){
+  var i=document.createElement("input"); i.type="hidden"; i.name=name; i.value=val; f.appendChild(i);
+}
+
+function screenDone(){
+  if(ticker) clearInterval(ticker);
+  app.innerHTML =
+   '<div class="card msg">'
+   +'<div class="big" style="color:var(--ok)">✓</div>'
+   +'<h1>Answers submitted</h1>'
+   +'<p class="sub">Your quiz answers were sent. One last required step — upload your handwritten answer sheet.</p>'
+   +'<a class="btn up" href="'+CONFIG.UPLOAD_URL+'" target="_blank" rel="noopener">Upload your answer sheet</a>'
+   +'<p class="sub" style="margin-top:14px">You will be asked to sign in to Google to attach your file. Use the <b>same Name and ID</b>.</p>'
+   +'</div>'
+   +'<div class="foot">v1 · Quiz 2 Electrostatics</div>';
+}
+
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ---- ROUTER ---- */
+function init(){
+  load();
+  var now=Date.now();
+  if(state.submitted){ screenDone(); return; }
+  if(!CONFIG.TEST_MODE && now < OPEN){ screenClosed("early"); return; }
+  if(!CONFIG.TEST_MODE && now >= CLOSE && !state.startTs){ screenClosed("late"); return; }
+  if(state.startTs){
+    // already started: if time is up, auto-submit saved answers; else resume
+    if(effectiveEnd() - now <= 0){ doSubmit(true); return; }
+    window.onbeforeunload=function(){return "Your quiz is in progress.";};
+    screenQuiz();
+    return;
+  }
+  screenStart();
+}
+init();
+</script>
+</body>
+</html>
